@@ -1,0 +1,174 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: ti-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    networks:
+      - ti-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./services/api_gateway
+      dockerfile: Dockerfile
+    container_name: ti-api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - EQUIPOS_SERVICE_URL=${EQUIPOS_SERVICE_URL}
+      - PROVEEDORES_SERVICE_URL=${PROVEEDORES_SERVICE_URL}
+      - MANTENIMIENTO_SERVICE_URL=${MANTENIMIENTO_SERVICE_URL}
+      - REPORTES_SERVICE_URL=${REPORTES_SERVICE_URL}
+      - AGENT_SERVICE_URL=${AGENT_SERVICE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Servicio de Equipos
+  equipos-service:
+    build:
+      context: ./services/equipos_service
+      dockerfile: Dockerfile
+    container_name: ti-equipos-service
+    ports:
+      - "8001:8001"
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Servicio de Proveedores
+  proveedores-service:
+    build:
+      context: ./services/proveedores_service
+      dockerfile: Dockerfile
+    container_name: ti-proveedores-service
+    ports:
+      - "8002:8002"
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Servicio de Mantenimiento
+  mantenimiento-service:
+    build:
+      context: ./services/mantenimiento_service
+      dockerfile: Dockerfile
+    container_name: ti-mantenimiento-service
+    ports:
+      - "8003:8003"
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Servicio de Reportes
+  reportes-service:
+    build:
+      context: ./services/reportes_service
+      dockerfile: Dockerfile
+    container_name: ti-reportes-service
+    ports:
+      - "8004:8004"
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Servicio de Agentes
+  agent-service:
+    build:
+      context: ./services/agent_service
+      dockerfile: Dockerfile
+    container_name: ti-agent-service
+    ports:
+      - "8005:8005"
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - EQUIPOS_SERVICE_URL=${EQUIPOS_SERVICE_URL}
+      - MANTENIMIENTO_SERVICE_URL=${MANTENIMIENTO_SERVICE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+  # Frontend Streamlit
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ti-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - API_GATEWAY_URL=${API_GATEWAY_URL}
+    depends_on:
+      - api-gateway
+    networks:
+      - ti-network
+    restart: unless-stopped
+
+networks:
+  ti-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
