@@ -18,17 +18,17 @@ EXPOSE 8501
 
 # Configuración de Streamlit
 RUN mkdir -p ~/.streamlit
-RUN echo "\
+RUN echo '\
 [server]\n\
 headless = true\n\
 port = 8501\n\
-address = 0.0.0.0\n\
+address = "0.0.0.0"\n\
 enableCORS = false\n\
 enableXsrfProtection = false\n\
 \n\
 [browser]\n\
 gatherUsageStats = false\n\
-" > ~/.streamlit/config.toml
+' > ~/.streamlit/config.toml
 
 # Comando para ejecutar
 CMD ["streamlit", "run", "app.py"]
